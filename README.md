@@ -60,6 +60,8 @@ While selecting:
 | 2 | `Alt+Shift+S` | `Alt+Shift+F` | `Alt+Shift+G` |
 | 3 | `Ctrl+Alt+S` | `Ctrl+Alt+F` | `Ctrl+Alt+G` |
 
+To set your own, open the settings tab and press **+** next to the hotkey, then press the combination (Esc cancels). It needs Ctrl, Alt or Win, or a lone F1–F24 / PrtScn / Pause. Full screen and GIF get the same key with Shift and then Ctrl or Alt added, e.g. `Ctrl+Q` → `Ctrl+Shift+Q` / `Ctrl+Alt+Q`. The **>** button cycles through the presets and your own combination.
+
 If another program already uses the keys, PixShot picks the next free preset and shows it. On Windows 11, `PrtScn` opens the Snipping Tool by default; to give it to PixShot, turn off *Settings → Accessibility → Keyboard → Use the Print screen key to open screen capture*.
 
 ## Files

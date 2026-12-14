@@ -21,14 +21,17 @@ static const wchar_t *S[S_COUNT][3] = {
     [S_OPT_OPEN] = {L"ОТКРЫТЬ", L"OPEN", L"打开"},
     [S_OPT_HOTKEY] = {L"КЛАВИША", L"HOTKEY", L"快捷键"},
     [S_OPT_AFTER] = {L"ПОСЛЕ", L"AFTER", L"之后"},
-    [S_OPT_COPY] = {L"КОПИРОВАТЬ", L"COPY", L"复制"},
-    [S_OPT_SAVE] = {L"СОХРАНЯТЬ", L"SAVE", L"保存"},
+    [S_OPT_COPY] = {L"В БУФЕР", L"COPY", L"复制"},
+    [S_OPT_SAVE] = {L"В ФАЙЛ", L"SAVE", L"保存"},
     [S_OPT_CURSOR] = {L"КУРСОР В GIF", L"CURSOR IN GIF", L"GIF显示光标"},
     [S_OPT_TRAY] = {L"СВОРАЧИВАТЬ В ТРЕЙ", L"CLOSE TO TRAY", L"关闭到托盘"},
     [S_OPT_AUTO] = {L"ЗАПУСК С WINDOWS", L"START WITH WINDOWS", L"开机启动"},
     [S_OPT_SOUND] = {L"ЗВУКИ", L"SOUNDS", L"声音"},
     [S_OPT_LANG] = {L"ЯЗЫК", L"LANGUAGE", L"语言"},
     [S_HK_TAKEN] = {L"КЛАВИША ЗАНЯТА", L"HOTKEY IN USE", L"快捷键被占用"},
+    [S_HK_PRESS] = {L"НАЖМИТЕ КЛАВИШИ", L"PRESS KEYS", L"请按组合键"},
+    [S_HK_SET] = {L"СВОЯ КЛАВИША", L"CUSTOM HOTKEY", L"自定义快捷键"},
+    [S_HK_BAD] = {L"НУЖЕН CTRL, ALT, SHIFT ИЛИ F1-F24", L"NEEDS CTRL, ALT, SHIFT OR F1-F24", L"需要CTRL/ALT/SHIFT或F1-F24"},
     [S_LCD_READY] = {L"ГОТОВ", L"READY", L"就绪"},
     [S_LCD_SAVED] = {L"СОХРАНЕНО", L"SAVED", L"已保存"},
     [S_LCD_COPIED] = {L"СКОПИРОВАНО", L"COPIED", L"已复制"},
@@ -89,6 +92,7 @@ const wchar_t *hotkey_name(int idx, int mode) {
         {L"ALT+SHIFT+S", L"ALT+SHIFT+F", L"ALT+SHIFT+G"},
         {L"CTRL+ALT+S", L"CTRL+ALT+F", L"CTRL+ALT+G"},
     };
+    if (idx == HK_CUSTOM) return hk_custom_name(mode);
     if (idx < 0 || idx >= HK_COUNT || mode < 0 || mode > 2) return L"";
     return N[idx][mode];
 }

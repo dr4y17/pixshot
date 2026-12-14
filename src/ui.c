@@ -32,7 +32,7 @@ void lcd_blit(int x0, int y0, int sc, uint32_t bg, uint32_t fg);
 enum {
     ID_NONE, ID_MIN, ID_CLOSE, ID_TAB0, ID_TAB1, ID_TAB2, ID_SHOOT, ID_LINK_DIR, ID_LINK_GIF, ID_LOGS, ID_LOG_OPEN, ID_LOGAREA,
     ID_MODE0, ID_MODE1, ID_MODE2, ID_DELAY0, ID_DELAY1, ID_DELAY2, ID_DELAY3,
-    ID_OPT_SOUND, ID_OPT_COPY, ID_OPT_SAVE, ID_OPT_CURSOR, ID_OPT_TRAY, ID_OPT_AUTO, ID_HOTKEY,
+    ID_OPT_SOUND, ID_OPT_COPY, ID_OPT_SAVE, ID_OPT_CURSOR, ID_OPT_TRAY, ID_OPT_AUTO, ID_HOTKEY, ID_HK_ADD,
     ID_LANG_RU, ID_LANG_EN, ID_LANG_ZH, ID_DIR_CHANGE, ID_DIR_OPEN,
     ID_H_OPEN, ID_H_COPY, ID_H_DIR, ID_HGRID,
     ID_TH0, ID_MAX = ID_TH0 + 6
@@ -234,14 +234,24 @@ static void opt_tab(int x0, int by, int bw, int bh) {
     y += 20;
     g_textr(x0 + 92, y + 4, T(S_OPT_HOTKEY), 2, C_ORD);
     {
-        const wchar_t *hk = hotkey_name(A.hotkey, CAP_REGION);
-        int w = g_textw(hk, 2) + 34, id = ID_HOTKEY; float hvv = H(id);
-        g_fill(x0 + 104, y, w, 22, mixc(C_BOX, C_ORDD, (int)(hvv * 220)));
-        g_rect(x0 + 104, y, w, 22, 2, A.hotkeyOk ? C_OR : C_RED);
-        g_text(x0 + 112, y + 4, hk, 2, A.hotkeyOk ? C_OR : C_RED);
-        g_icon(x0 + 104 + w - 18, y + 4, &IC_ARROWR, 1, C_ORD);
-        hit(x0 + 104, y, w, 22, id);
-        if (!A.hotkeyOk) g_text(x0 + 104 + w + 8, y + 7, T(S_HK_TAKEN), 1, C_RED);
+        int rec = A.hkRec;
+        const wchar_t *hk = rec ? T(S_HK_PRESS) : hotkey_name(A.hotkey, CAP_REGION);
+        int maxw = bw - 104 - 14, sc = g_textw(hk, 2) + 58 <= maxw ? 2 : 1;
+        int w = g_textw(hk, sc) + 58, id = ID_HOTKEY; float hvv = H(id), hp = H(ID_HK_ADD);
+        uint32_t bc = rec ? (((int)(now * 3)) & 1 ? C_YEL : C_ORD) : A.hotkeyOk ? C_OR : C_RED;
+        int bx = x0 + 104;
+        g_fill(bx, y, w, 22, mixc(C_BOX, C_ORDD, (int)((rec ? 0 : hvv) * 220)));
+        g_rect(bx, y, w, 22, 2, bc);
+        g_text(bx + 8, y + (sc == 2 ? 4 : 8), hk, sc, rec ? C_YEL : A.hotkeyOk ? C_OR : C_RED);
+        int px = bx + w - 42;
+        g_fill(px, y + 2, 20, 18, mixc(rec ? 0x2A2206 : C_BOX, C_ORDD, (int)(hp * 256)));
+        g_vdash(px, y + 4, 14, 1, 1000, 0, 0, C_ORDD);
+        g_icon(px + 6, y + 7, &IC_PLUS, 1, rec ? C_YEL : mixc(C_ORD, C_GRNL, (int)(hp * 256)));
+        g_vdash(px + 20, y + 4, 14, 1, 1000, 0, 0, C_ORDD);
+        g_icon(bx + w - 14, y + 7, &IC_ARROWR, 1, mixc(C_ORD, C_ORL, (int)(hvv * 256)));
+        hit(bx, y, w - 42, 22, id);
+        hit(bx + w - 22, y, 22, 22, id);
+        hit(px, y, 20, 22, ID_HK_ADD);
     }
     y += 28;
     g_textr(x0 + 92, y + 1, T(S_OPT_AFTER), 2, C_ORD);
@@ -525,7 +535,15 @@ static void action(int id) {
     case ID_OPT_CURSOR: A.cursor = !A.cursor; plat_save_settings(); break;
     case ID_OPT_TRAY: A.toTray = !A.toTray; plat_save_settings(); break;
     case ID_OPT_AUTO: A.autostart = !A.autostart; plat_set_autostart(A.autostart); plat_save_settings(); break;
-    case ID_HOTKEY: plat_set_hotkey((A.hotkey + 1) % HK_COUNT); plat_save_settings(); ready_status(); break;
+    case ID_HOTKEY: {
+        if (A.hkRec) { plat_hk_record(0); ready_status(); break; }
+        int n = HK_COUNT + (A.hkVk ? 1 : 0);
+        plat_set_hotkey((A.hotkey + 1) % n); plat_save_settings(); ready_status(); break;
+    }
+    case ID_HK_ADD:
+        if (A.hkRec) { plat_hk_record(0); ready_status(); }
+        else { plat_hk_record(1); ui_set_status(ST_WARN, L"%ls", T(S_HK_PRESS)); }
+        break;
     case ID_LANG_RU: case ID_LANG_EN: case ID_LANG_ZH: A.lang = id - ID_LANG_RU; plat_save_settings(); ready_status(); break;
     case ID_DIR_CHANGE: plat_pick_dir(); break;
     case ID_H_OPEN: if (histSel >= 0 && histSel < A.nhist) plat_open_file(A.hist[histSel].path); break;

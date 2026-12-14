@@ -23,10 +23,10 @@ enum { ST_INFO, ST_OK, ST_WARN, ST_ERR };
 enum { CAP_REGION, CAP_FULL, CAP_GIF };
 enum { K_PNG, K_GIF };
 enum { REC_OFF, REC_ON, REC_ENC };
-enum { HK_PRTSC, HK_CTRLSHIFT, HK_ALTSHIFT, HK_COUNT };
+enum { HK_PRTSC, HK_CTRLSHIFT, HK_ALTSHIFT, HK_COUNT, HK_CUSTOM = HK_COUNT };
 
 typedef struct {
-    int lang, sound, copyAfter, saveAfter, cursor, toTray, autostart, hotkey, hotkeyOk, delay;
+    int lang, sound, copyAfter, saveAfter, cursor, toTray, autostart, hotkey, hotkeyOk, delay, hkMod, hkVk, hkRec;
     wchar_t saveDir[520];
     Shot hist[MAX_HIST]; int nhist;
     uint8_t lastThumb[64][128]; int lastOk, lastW, lastH, lastAct; double lastT;
@@ -55,6 +55,8 @@ void plat_open_log(void);
 void plat_save_settings(void);
 void plat_beep(int kind);
 void plat_set_hotkey(int idx);
+void plat_hk_record(int on);
+const wchar_t *hk_custom_name(int mode);
 void plat_set_autostart(int on);
 const wchar_t *hotkey_name(int idx, int mode);
 
@@ -76,7 +78,7 @@ enum {
     S_REGION, S_FULL, S_GIF, S_DELAY, S_SEC, S_OFF,
     S_SHOOT, S_STOP_REC, S_OPEN_FOLDER, S_LOGS, S_OPEN_LOG,
     S_HIST_EMPTY, S_OPT_DIR, S_OPT_CHANGE, S_OPT_OPEN, S_OPT_HOTKEY, S_OPT_AFTER, S_OPT_COPY, S_OPT_SAVE,
-    S_OPT_CURSOR, S_OPT_TRAY, S_OPT_AUTO, S_OPT_SOUND, S_OPT_LANG, S_HK_TAKEN,
+    S_OPT_CURSOR, S_OPT_TRAY, S_OPT_AUTO, S_OPT_SOUND, S_OPT_LANG, S_HK_TAKEN, S_HK_PRESS, S_HK_SET, S_HK_BAD,
     S_LCD_READY, S_LCD_SAVED, S_LCD_COPIED, S_LCD_REC, S_LCD_ENC, S_LCD_ERR,
     S_ST_READY, S_ST_SAVED, S_ST_COPIED, S_ST_SAVED_COPIED, S_ST_CANCEL, S_ST_REC, S_ST_ENC, S_ST_GIF_SAVED, S_ST_ERR_SAVE, S_ST_TRAY,
     S_ED_HINT_SEL, S_ED_HINT_GIF, S_ED_COLOR, S_ED_COPIED, S_ED_REC, S_ED_TIPS,

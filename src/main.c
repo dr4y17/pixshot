@@ -73,6 +73,7 @@ static void load_settings(void) {
     if (!A.copyAfter && !A.saveAfter) A.copyAfter = 1;
     A.cursor = geti(L"cursor", 1); A.toTray = geti(L"tray", 1); A.autostart = geti(L"autostart", 0);
     A.hotkey = geti(L"hotkey", -1);
+    A.hkMod = geti(L"hkmod", 0); A.hkVk = geti(L"hkvk", 0);
     A.delay = geti(L"delay", 0);
     if (A.delay != 0 && A.delay != 3 && A.delay != 5 && A.delay != 10) A.delay = 0;
     GetPrivateProfileStringW(L"pixshot", L"dir", L"", A.saveDir, 520, iniPath);
@@ -82,6 +83,7 @@ static void puti(const wchar_t *k, int v) { wchar_t s[16]; swprintf(s, 16, L"%d"
 void plat_save_settings(void) {
     puti(L"sound", A.sound); puti(L"lang", A.lang); puti(L"copy", A.copyAfter); puti(L"save", A.saveAfter);
     puti(L"cursor", A.cursor); puti(L"tray", A.toTray); puti(L"autostart", A.autostart); puti(L"hotkey", A.hotkey); puti(L"delay", A.delay);
+    puti(L"hkmod", A.hkMod); puti(L"hkvk", A.hkVk);
     WritePrivateProfileStringW(L"pixshot", L"dir", A.saveDir, iniPath);
 }
 
@@ -139,11 +141,57 @@ static int snipping_prtsc(void) {
     if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Keyboard", L"PrintScreenKeyForSnippingEnabled", RRF_RT_REG_DWORD, NULL, &v, &n)) return 0;
     return v == 1;
 }
+static int hk_combo(int idx, UINT *mod, UINT *vk) {
+    if (idx >= 0 && idx < HK_COUNT) { for (int m = 0; m < 3; m++) { mod[m] = HK_MOD[idx][m]; vk[m] = HK_VK[idx][m]; } return 3; }
+    if (idx != HK_CUSTOM || !A.hkVk) return 0;
+    static const UINT extra[3] = {MOD_SHIFT, MOD_CONTROL, MOD_ALT};
+    mod[0] = (UINT)A.hkMod; vk[0] = (UINT)A.hkVk;
+    int n = 1;
+    for (int k = 0; k < 3 && n < 3; k++) if (!(A.hkMod & extra[k])) { mod[n] = A.hkMod | extra[k]; vk[n] = A.hkVk; n++; }
+    return n;
+}
+static int hk_valid(UINT mod, UINT vk) {
+    if (!vk || vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN) return 0;
+    if (vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_LCONTROL || vk == VK_RCONTROL || vk == VK_LMENU || vk == VK_RMENU) return 0;
+    if (mod & (MOD_CONTROL | MOD_ALT | MOD_WIN)) return 1;
+    if (vk >= VK_F1 && vk <= VK_F24) return 1;
+    if (vk == VK_SNAPSHOT || vk == VK_PAUSE || vk == VK_SCROLL) return 1;
+    return 0;
+}
+static void key_name(UINT vk, wchar_t *o, int n) {
+    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) { swprintf(o, n, L"%c", (wchar_t)vk); return; }
+    if (vk >= VK_F1 && vk <= VK_F24) { swprintf(o, n, L"F%u", vk - VK_F1 + 1); return; }
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) { swprintf(o, n, L"NUM%u", vk - VK_NUMPAD0); return; }
+    static const struct { UINT vk; const wchar_t *s; } K[] = {
+        {VK_SNAPSHOT, L"PRTSC"}, {VK_PAUSE, L"PAUSE"}, {VK_SCROLL, L"SCRLK"}, {VK_INSERT, L"INS"}, {VK_DELETE, L"DEL"},
+        {VK_HOME, L"HOME"}, {VK_END, L"END"}, {VK_PRIOR, L"PGUP"}, {VK_NEXT, L"PGDN"}, {VK_SPACE, L"SPACE"},
+        {VK_RETURN, L"ENTER"}, {VK_TAB, L"TAB"}, {VK_BACK, L"BKSP"}, {VK_UP, L"UP"}, {VK_DOWN, L"DOWN"},
+        {VK_LEFT, L"LEFT"}, {VK_RIGHT, L"RIGHT"}, {VK_OEM_3, L"`"}, {VK_OEM_MINUS, L"-"}, {VK_OEM_PLUS, L"="},
+        {VK_OEM_4, L"["}, {VK_OEM_6, L"]"}, {VK_OEM_1, L";"}, {VK_OEM_7, L"'"}, {VK_OEM_COMMA, L","},
+        {VK_OEM_PERIOD, L"."}, {VK_OEM_2, L"/"}, {VK_OEM_5, L"\\"}, {VK_MULTIPLY, L"NUM*"}, {VK_ADD, L"NUM+"},
+        {VK_SUBTRACT, L"NUM-"}, {VK_DIVIDE, L"NUM/"}, {VK_DECIMAL, L"NUM."},
+    };
+    for (unsigned i = 0; i < sizeof K / sizeof *K; i++) if (K[i].vk == vk) { wcsncpy(o, K[i].s, n); return; }
+    swprintf(o, n, L"KEY%u", vk);
+}
+const wchar_t *hk_custom_name(int mode) {
+    static wchar_t buf[3][48];
+    UINT mod[3] = {0}, vk[3] = {0};
+    int n = hk_combo(HK_CUSTOM, mod, vk);
+    if (mode < 0 || mode > 2 || mode >= n) return L"-";
+    wchar_t k[16]; key_name(vk[mode], k, 16);
+    swprintf(buf[mode], 48, L"%ls%ls%ls%ls%ls", mod[mode] & MOD_WIN ? L"WIN+" : L"", mod[mode] & MOD_CONTROL ? L"CTRL+" : L"",
+             mod[mode] & MOD_ALT ? L"ALT+" : L"", mod[mode] & MOD_SHIFT ? L"SHIFT+" : L"", k);
+    return buf[mode];
+}
 static int hk_register(int idx) {
     for (int m = 0; m < 3; m++) UnregisterHotKey(g_hwnd, 100 + m);
     if (idx == HK_PRTSC && snipping_prtsc()) { log_add(L"KEY", L"PrtScn opens the Windows Snipping Tool (Settings > Accessibility > Keyboard)"); return 0; }
+    UINT mod[3], vk[3];
+    int n = hk_combo(idx, mod, vk);
+    if (!n) return 0;
     int ok = 1;
-    for (int m = 0; m < 3; m++) if (!RegisterHotKey(g_hwnd, 100 + m, HK_MOD[idx][m] | MOD_NOREPEAT, HK_VK[idx][m])) ok = 0;
+    for (int m = 0; m < n; m++) if (!RegisterHotKey(g_hwnd, 100 + m, mod[m] | MOD_NOREPEAT, vk[m])) ok = 0;
     if (!ok) for (int m = 0; m < 3; m++) UnregisterHotKey(g_hwnd, 100 + m);
     return ok;
 }
@@ -152,7 +200,34 @@ void plat_set_hotkey(int idx) {
     A.hotkeyOk = hk_register(idx);
     log_add(L"KEY", L"Hotkeys %ls / %ls / %ls: %ls", hotkey_name(idx, 0), hotkey_name(idx, 1), hotkey_name(idx, 2), A.hotkeyOk ? L"ok" : L"in use");
 }
+void plat_hk_record(int on) {
+    A.hkRec = on;
+    if (on) { for (int m = 0; m < 3; m++) UnregisterHotKey(g_hwnd, 100 + m); SetForegroundWindow(g_hwnd); SetFocus(g_hwnd); }
+    else plat_set_hotkey(A.hotkey);
+}
+static int hk_capture(UINT vk) {
+    if (vk == VK_ESCAPE) { plat_hk_record(0); return 1; }
+    UINT mod = (GetKeyState(VK_CONTROL) < 0 ? MOD_CONTROL : 0) | (GetKeyState(VK_MENU) < 0 ? MOD_ALT : 0) |
+               (GetKeyState(VK_SHIFT) < 0 ? MOD_SHIFT : 0) | ((GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0) ? MOD_WIN : 0);
+    if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN || (vk >= VK_LSHIFT && vk <= VK_RMENU)) return 1;
+    if (!hk_valid(mod, vk)) { ui_set_status(ST_WARN, L"%ls", T(S_HK_BAD)); plat_beep(2); return 1; }
+    int om = A.hkMod, ov = A.hkVk, oh = A.hotkey;
+    A.hkMod = (int)mod; A.hkVk = (int)vk; A.hkRec = 0;
+    plat_set_hotkey(HK_CUSTOM);
+    if (!A.hotkeyOk) {
+        ui_set_status(ST_ERR, L"%ls: %ls", T(S_HK_TAKEN), hk_custom_name(0));
+        plat_beep(2);
+        A.hkMod = om; A.hkVk = ov; plat_set_hotkey(oh);
+        return 1;
+    }
+    plat_save_settings();
+    ui_set_status(ST_OK, L"%ls: %ls", T(S_HK_SET), hk_custom_name(0));
+    plat_beep(1);
+    if (nid.cbSize) { swprintf(nid.szTip, 128, L"PixShot · %ls", hotkey_name(A.hotkey, CAP_REGION)); Shell_NotifyIconW(NIM_MODIFY, &nid); }
+    return 1;
+}
 static void hk_init(void) {
+    if (A.hotkey == HK_CUSTOM && A.hkVk) { plat_set_hotkey(HK_CUSTOM); if (A.hotkeyOk) return; }
     if (A.hotkey >= 0 && A.hotkey < HK_COUNT) { plat_set_hotkey(A.hotkey); if (A.hotkeyOk) return; }
     for (int i = 0; i < HK_COUNT; i++) { plat_set_hotkey(i); if (A.hotkeyOk) return; }
     plat_set_hotkey(0);
@@ -951,7 +1026,12 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
         ui_mouse_move(p.x / scale, p.y / scale);
         ui_wheel(GET_WHEEL_DELTA_WPARAM(w)); return 0;
     }
-    case WM_KEYDOWN: ui_key((int)w); return 0;
+    case WM_KEYDOWN: case WM_SYSKEYDOWN:
+        if (A.hkRec) { hk_capture((UINT)w); return 0; }
+        if (m == WM_SYSKEYDOWN) return DefWindowProcW(h, m, w, l);
+        ui_key((int)w); return 0;
+    case WM_SYSCHAR: if (A.hkRec) return 0; return DefWindowProcW(h, m, w, l);
+    case WM_KILLFOCUS: if (A.hkRec) plat_hk_record(0); return DefWindowProcW(h, m, w, l);
     case WM_HOTKEY: {
         int mode = (int)w - 100;
         if (mode == CAP_GIF && A.rec == REC_ON) plat_stop_record();
@@ -1082,6 +1162,29 @@ static int cli_selftest(int argc, wchar_t **argv) {
     return 0;
 }
 
+static int cli_shots(int argc, wchar_t **argv) {
+    cli_attach();
+    const wchar_t *dir = argc > 2 ? argv[2] : L".";
+    int H0 = WIN_H0 + LOGS_H;
+    uint32_t *px = calloc((size_t)WIN_W * H0, 4);
+    ui_init(); ui_ready(); ui_tab(2);
+    for (int k = 0; k < 7; k++) {
+        A.lang = k < 3 ? k : 0; A.hotkeyOk = 1; A.hkRec = 0; A.hotkey = HK_ALTSHIFT;
+        if (k == 3) A.hkRec = 1;
+        if (k == 4) { A.hotkey = HK_CUSTOM; A.hkMod = MOD_CONTROL; A.hkVk = 'Q'; }
+        if (k == 5) { A.hotkey = HK_CUSTOM; A.hkMod = MOD_CONTROL | MOD_ALT | MOD_SHIFT; A.hkVk = VK_F12; }
+        if (k == 6) { A.hotkey = HK_CUSTOM; A.hkMod = MOD_CONTROL | MOD_ALT | MOD_SHIFT; A.hkVk = VK_F12; A.hotkeyOk = 0; }
+        for (int f = 0; f < 4; f++) { g_init(px, WIN_W, H0); ui_frame(20.0 + f * 0.4, 0.016, WIN_H0); }
+        wchar_t p[600]; swprintf(p, 600, L"%ls\\opt_%d.bmp", dir, k);
+        BITMAPFILEHEADER fh = {0x4D42, (DWORD)(54 + WIN_W * WIN_H0 * 4), 0, 0, 54};
+        BITMAPINFOHEADER bh = {sizeof bh, WIN_W, -WIN_H0, 1, 32, BI_RGB};
+        HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+        DWORD wr; WriteFile(f, &fh, 14, &wr, NULL); WriteFile(f, &bh, 40, &wr, NULL); WriteFile(f, px, WIN_W * WIN_H0 * 4, &wr, NULL); CloseHandle(f);
+    }
+    cprint(L"shots ok\r\n");
+    return 0;
+}
+
 static ATOM reg(const wchar_t *name, WNDPROC proc, UINT style, HCURSOR cur) {
     WNDCLASSEXW wc = {sizeof wc};
     wc.style = style; wc.lpfnWndProc = proc; wc.hInstance = hinst;
@@ -1105,6 +1208,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, PWSTR cmdl, int show) {
     int argc; wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (argc > 1 && !wcscmp(argv[1], L"--shot")) return cli_shot(argc, argv);
     if (argc > 1 && !wcscmp(argv[1], L"--selftest")) return cli_selftest(argc, argv);
+    if (argc > 1 && !wcscmp(argv[1], L"--shots")) return cli_shots(argc, argv);
     int tray = argc > 1 && !wcscmp(argv[1], L"--tray");
     if (argc > 1 && argv[1][0] == L'-' && !tray) { cli_attach(); cprint(L"usage: pixshot [--tray] | --shot FILE.png | --selftest DIR\r\n"); return 1; }
 
