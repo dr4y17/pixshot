@@ -38,6 +38,8 @@ void plat_set_autostart(int on) { (void)on; }
 static uint32_t fb[WIN_W * (WIN_H0 + LOGS_H)];
 static uint32_t desk[DW * DH], view[DW * DH];
 static const char *outdir;
+void plat_hk_record(int on) { (void)on; }
+const wchar_t *hk_custom_name(int mode) { (void)mode; return L"F9"; }
 static int animOn, animN;
 static double Tm, animNext;
 
@@ -199,7 +201,7 @@ int main(int argc, char **argv) {
     const char *suf[3] = {"ru", "en", "zh"};
 
     animOn = 1; animNext = 0;
-    base(0); fill_hist(); Tm = 0; run(2.6, WIN_H0);
+    base(1); fill_hist(); Tm = 0; run(2.6, WIN_H0);
     A.cdEnd = Tm + 2.0; run(2.0, WIN_H0); A.cdEnd = 0;
     annotate_scene(1);
     {
