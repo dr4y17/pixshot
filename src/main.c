@@ -151,12 +151,10 @@ static int hk_combo(int idx, UINT *mod, UINT *vk) {
     return n;
 }
 static int hk_valid(UINT mod, UINT vk) {
-    if (!vk || vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN) return 0;
-    if (vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_LCONTROL || vk == VK_RCONTROL || vk == VK_LMENU || vk == VK_RMENU) return 0;
-    if (mod & (MOD_CONTROL | MOD_ALT | MOD_WIN)) return 1;
-    if (vk >= VK_F1 && vk <= VK_F24) return 1;
-    if (vk == VK_SNAPSHOT || vk == VK_PAUSE || vk == VK_SCROLL) return 1;
-    return 0;
+    (void)mod;
+    if (!vk || vk == VK_ESCAPE || vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN) return 0;
+    if (vk >= VK_LSHIFT && vk <= VK_RMENU) return 0;
+    return 1;
 }
 static void key_name(UINT vk, wchar_t *o, int n) {
     if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) { swprintf(o, n, L"%c", (wchar_t)vk); return; }
